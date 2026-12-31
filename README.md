@@ -1,58 +1,61 @@
 # I comuni in pixel
 
-> Ogni comune è un gioco. Lo costruiscono i suoi dati.
+*[Italiano](README.it.md)*
 
-Cerchi un comune e lo vedi in pixel art: la sua forma vera, le case, gli autobus che passano, il municipio con una finestra per ogni dato che la legge chiede di pubblicare. Ogni dato che c'è accende qualcosa, e si apre con la sua fonte. Dove un dato non si vede c'è una nebulosa, che dice perché.
+> Every municipality is a game. Its data build it.
 
-Un progetto indipendente e senza scopo di lucro. Non è il sito di nessun comune. La stessa cosa senza gioco: [La pagina del comune](https://github.com/italian-open-data/pagina-del-comune).
+Search for an Italian municipality and see it in pixel art: its real shape, the houses, the buses going by, the town hall with a window for every dataset the law asks it to publish. Every dataset that is there lights something up, and opens with its source. Where one cannot be seen there is a nebula that says why.
 
-**È un prototipo.**
+**[Play](https://italian-open-data.github.io/comuni-in-pixel/)** (in Italian). An independent, non-profit project: it is not the site of any municipality. The same thing without the game: [La pagina del comune](https://github.com/italian-open-data/pagina-del-comune).
 
-## Da dove vengono i dati
+**It is a prototype.**
 
-Qui dentro non c'è nessun dato dei comuni, solo l'elenco dei loro nomi. La pagina li chiede alle fonti mentre la guardi, senza un server:
+## Where the data come from
 
-| Fonte | Che cosa dà |
+There are no data of the municipalities in here, only the list of their names. The page asks the sources while you look, without a server:
+
+| Source | What it gives |
 |---|---|
-| [Italian Open Data](https://github.com/italian-open-data/italian-open-data) | Quali dati ci sono, dove, e perché gli altri non si vedono ([il file di un comune](https://github.com/italian-open-data/italian-open-data/blob/main/docs/it/FILE-DEL-COMUNE.md)) |
-| [Cruscotto Italia](https://cruscotto-italia.dati.gov.it/) di AgID, CC BY 4.0 | I numeri, e le posizioni di numeri civici, farmacie, distributori, ricariche, luoghi della cultura |
-| [openpolis](https://github.com/openpolis/geojson-italy), da ISTAT, CC BY 4.0 | La forma dei comuni |
-| [OpenStreetMap](https://www.openstreetmap.org/copyright), attraverso [OpenFreeMap](https://openfreemap.org) e © OpenMapTiles, ODbL | Strade, acque, boschi, e gli edifici dove i civici non hanno una posizione. Si mostrano soltanto: non si uniscono agli altri dati |
-| Open Data Hub e Provincia di Bolzano, CC0 | Autobus dal vivo, posti nei parcheggi, defibrillatori |
-| Regione Lombardia, Regione Friuli-Venezia Giulia | Mercati; Wi-Fi gratuito |
+| [Italian Open Data](https://github.com/italian-open-data/italian-open-data) | Which data are there, where, and why the others cannot be seen ([the file of a municipality](https://github.com/italian-open-data/italian-open-data/blob/main/docs/MUNICIPALITY-FILE.md)) |
+| [Cruscotto Italia](https://cruscotto-italia.dati.gov.it/) by AgID, CC BY 4.0 | The numbers, and the positions of house numbers, pharmacies, fuel stations, charging points, places of culture |
+| [openpolis](https://github.com/openpolis/geojson-italy), from ISTAT, CC BY 4.0 | The shape of the municipalities |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright), through [OpenFreeMap](https://openfreemap.org) and © OpenMapTiles, ODbL | Roads, water, woods, and the buildings where house numbers have no position. They are only shown, never merged with the other data |
+| Open Data Hub and Province of Bolzano, CC0 | Live buses, free parking spaces, defibrillators |
+| Regions of Lombardy and Friuli-Venezia Giulia | Markets; free Wi-Fi |
 
-Se una fonte non risponde, il resto funziona lo stesso e la pagina lo dice.
+If a source does not answer, the rest still works and the page says so.
 
-## Le regole
+## The rules
 
-- **Ogni cosa che si vede viene da un dato**, e si apre sulla fonte. Di simbolico ci sono solo campi, monti e alberi sparsi, e la pagina lo scrive.
-- **Solo «manca» è una mancanza del comune.** Un sito chiuso, uno che non risponde e un dato che non abbiamo ancora cercato sono cose diverse.
-- **Mai una posizione inventata.** Un autobus si muove solo dove qualcuno pubblica dov'è.
-- **Il numero su 100 non è un voto**, e non ci sono classifiche. È lo stesso della Pagina del comune.
-- **Niente account, niente dati personali**, e non registriamo che cosa cerchi.
+- **Everything you see comes from data**, and opens on its source. Only fields, mountains and scattered trees are symbolic, and the page says it.
+- **Only "manca" (missing) is a shortcoming of the municipality.** A closed site, one that does not answer and a dataset we have not looked for yet are different things.
+- **What is not there is not hidden**: a layer without data here stays in the list, in grey, and says why.
+- **Never a made-up position.** A bus moves only where somebody publishes where it is.
+- **The number out of 100 is not a mark**, and there are no rankings. It is the same as in La pagina del comune.
+- **No accounts, no personal data**, and we do not record what you search for.
 
-## Provarlo
+## Trying it
 
 ```bash
-npm start   # apre http://localhost:8000, serve Python 3
-npm test    # le prove, serve Node 22
+npm start   # serves http://localhost:8000, needs Python 3
+npm test    # the tests, needs Node 22
 ```
 
 | | |
 |---|---|
-| `js/fonti.js` | Dove si chiedono i dati, e i livelli della mappa |
-| `js/dati.js` | Dai dati a ciò che si vede: temi, finestre, valori, traguardi. Solo funzioni, provate in `test/` |
-| `js/scena.js` | La mappa in pixel |
-| `js/strade.js` | Strade, acque e boschi, dalle tessere di OpenFreeMap |
-| `js/disegni.js` | I disegni, fatti di rettangoli |
-| `js/app.js` | La ricerca e la pagina |
-| `js/risposte.js`, `js/catalogo.js`, `dati/comuni.json`, `strumenti/comuni.py` | Copiati dalla Pagina del comune: si cambiano là |
-| `strumenti/prova.py` | Una copia senza rete, con pochi comuni, per mostrarlo |
+| `js/sources.js` | Where the data are asked for, and the layers of the map |
+| `js/status.js` | What we know of each dataset, and the score |
+| `js/content.js` | From the data to what is seen: themes, windows, values, achievements |
+| `js/map.js`, `js/tiles.js` | The map in pixels; roads, water and woods from OpenFreeMap |
+| `js/art.js`, `js/icons.js` | The drawings, made of rectangles; the icons of the themes |
+| `js/app.js` | The search and the page |
+| `js/catalog.js`, `data/municipalities.json` | Copied from La pagina del comune: names and icons of the datasets, list of municipalities |
+| `tools/` | `municipalities.py` writes the list; `snapshot.py` makes an offline copy with a few municipalities, to show the game |
 
-## Licenze
+Code, comments and documentation are in English, with an Italian translation of the documents. What the player reads is in Italian. Names that come from a source, such as `reddito_medio_eur`, stay as the source writes them.
 
-Codice e disegni: [MIT](LICENSE). Icone dei temi: [Lucide](LICENSE-lucide), ISC. Caratteri: Jersey 15 e Atkinson Hyperlegible, OFL, in `font/`. I dati restano delle loro fonti, con le loro licenze.
+**Automated tests:** OpenFreeMap's `robots.txt` asks programs not to download its tiles. The game uses them because a person opens the page; an automated test must intercept those requests and answer with made-up tiles, as `test/tiles.test.js` does.
 
-## Per chi fa prove automatiche
+## Licenses
 
-Il `robots.txt` di OpenFreeMap chiede ai programmi di non scaricare le tessere: il gioco le usa perché è una persona ad aprire la pagina. Una prova automatica deve intercettare quelle richieste e rispondere con tessere finte, come in `test/strade.test.js`.
+Code and drawings: [MIT](LICENSE). Icons: [Lucide](LICENSE-lucide), ISC. Fonts: Jersey 15 and Atkinson Hyperlegible, OFL, in `fonts/`. The data stay with their sources, under their licenses.

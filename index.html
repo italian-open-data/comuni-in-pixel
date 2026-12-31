@@ -5,32 +5,32 @@
 <title>I comuni in pixel</title>
 <meta name="description" content="Ogni comune italiano come un gioco in pixel art: ogni dato pubblico che c'è si vede, e si apre con la sua fonte.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 9' shape-rendering='crispEdges'%3E%3Cpath fill='%23b56a4a' d='M0 3h8v1H0z'/%3E%3Cpath fill='%23e39a6b' d='M1 1h6v2H1z'/%3E%3Cpath fill='%23f0c659' d='M1 4h6v5H1z'/%3E%3Cpath fill='%232b1a3b' d='M3 6h2v3H3z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="stile.css">
+<link rel="stylesheet" href="style.css">
 </head>
-<body data-vista="inizio">
+<body data-view="home">
 <nav><a href="#">I comuni in pixel</a>
-<form id="cerca" role="search"><input id="nome" type="text" role="combobox" aria-label="Nome del comune" aria-autocomplete="list" aria-controls="lista" aria-expanded="false" autocomplete="off" spellcheck="false" placeholder="Scrivi il nome del comune"><button>Cerca</button><ul id="lista" role="listbox" aria-label="Comuni" hidden></ul></form><p id="msg" role="status"></p></nav>
-<noscript><p class="avviso">Il gioco chiede i dati alle fonti mentre lo guardi: serve JavaScript.</p></noscript>
-<main class="solo inizio"><canvas id="insegna" width="240" height="70" aria-hidden="true"></canvas>
+<form id="search" role="search"><input id="query" type="text" role="combobox" aria-label="Nome del comune" aria-autocomplete="list" aria-controls="suggestions" aria-expanded="false" autocomplete="off" spellcheck="false" placeholder="Scrivi il nome del comune"><button>Cerca</button><ul id="suggestions" role="listbox" aria-label="Comuni" hidden></ul></form><p id="msg" role="status"></p></nav>
+<noscript><p class="notice">Il gioco chiede i dati alle fonti mentre lo guardi: serve JavaScript.</p></noscript>
+<main class="only home"><canvas id="banner" width="240" height="70" aria-hidden="true"></canvas>
 <h1>Ogni comune è un gioco. Lo costruiscono i suoi dati.</h1>
 <p>Se un dato pubblico c'è, qualcosa si accende: un autobus che passa, una farmacia sulla mappa, una finestra del municipio. Se non lo vediamo, al suo posto c'è una nebulosa che dice perché.</p>
-<p class="prova">Comincia da: <a href="#071020">Cerignola</a> <a href="#021008">Bolzano</a> <a href="#015146">Milano</a> <a href="#022182">Stenico</a></p></main>
-<p class="solo avviso" id="avviso" role="status"></p>
-<main class="solo comune">
-<header><div><h1 id="h"></h1><p id="dove"></p></div><div id="stats"></div></header>
-<section class="gioco">
-<div class="box"><canvas id="mappa" role="img" aria-label="La mappa del comune in pixel art. I livelli si accendono con i pulsanti accanto."></canvas>
-<div class="bar"><button id="piu" aria-label="Ingrandisci">+</button><button id="meno" aria-label="Rimpicciolisci">−</button><button id="tutto">Tutto il comune</button><span id="vivo" role="status"></span></div></div>
-<div class="lato"><canvas id="terra" role="img" aria-label="Il territorio del comune con la sua forma vera"></canvas><p>Il territorio. Clicca un punto per spostarti.</p><div id="livelli"></div><p id="linfo" aria-live="polite"></p></div>
+<p class="examples">Comincia da: <a href="#071020">Cerignola</a> <a href="#021008">Bolzano</a> <a href="#015146">Milano</a> <a href="#022182">Stenico</a></p></main>
+<p class="only notice" id="notice" role="status"></p>
+<main class="only municipality">
+<header><div><h1 id="name"></h1><p id="where"></p></div><div id="stats"></div></header>
+<section class="game">
+<div class="box"><canvas id="map" role="img" aria-label="La mappa del comune in pixel art. I livelli si accendono con i pulsanti accanto."></canvas>
+<div class="bar"><button id="zoom-in" aria-label="Ingrandisci">+</button><button id="zoom-out" aria-label="Rimpicciolisci">−</button><button id="zoom-all">Tutto il comune</button><span id="live-note" role="status"></span></div></div>
+<div class="side"><canvas id="territory" role="img" aria-label="Il territorio del comune con la sua forma vera"></canvas><p>Il territorio. Clicca un punto per spostarti.</p><div id="layers"></div><p id="layer-info" aria-live="polite"></p></div>
 </section>
-<p class="nota" id="vere"></p>
-<h2>Il municipio</h2><p id="muntesto"></p><div class="hall"><canvas id="hall" role="img" aria-label="Il municipio: una finestra per ogni dato obbligatorio. Gli stessi dati sono elencati nei temi qui sotto."></canvas><ul id="chiave"></ul></div>
-<h2>I temi</h2><p>Ogni edificio è un dato: si apre con le sue fonti. Le nebulose sono dati che non vediamo; solo «manca» è una mancanza del comune.</p><div id="temi"></div><div id="servizi"></div>
-<h2>I traguardi</h2><ul id="traguardi"></ul>
-<p class="nota" id="piede"></p>
+<p class="note" id="sources-note"></p>
+<h2>Il municipio</h2><p id="hall-text"></p><div class="hall"><canvas id="hall" role="img" aria-label="Il municipio: una finestra per ogni dato obbligatorio. Gli stessi dati sono elencati nei temi qui sotto."></canvas><ul id="legend"></ul></div>
+<h2>I temi</h2><p>Ogni edificio è un dato: si apre con le sue fonti. Le nebulose sono dati che non vediamo; solo «manca» è una mancanza del comune.</p><div id="themes"></div><div id="services"></div>
+<h2>I traguardi</h2><ul id="achievements"></ul>
+<p class="note" id="foot"></p>
 </main>
 <footer><p>Un progetto indipendente e senza scopo di lucro: non è il sito di nessun comune. Gli indirizzi vengono da <a href="https://italian-open-data.github.io/italian-open-data/">Italian Open Data</a>, molti numeri e posizioni da <a href="https://cruscotto-italia.dati.gov.it/">Cruscotto Italia</a> di AgID (CC BY 4.0), i confini da ISTAT con <a href="https://github.com/openpolis/geojson-italy">openpolis</a> (CC BY 4.0). Strade, acque e boschi: <a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a>, dati <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>. Tutto è letto in questo momento, e non registriamo che cosa cerchi. Icone dei temi: Lucide.</p></footer>
-<div id="dlg" role="dialog" aria-labelledby="dt" hidden><h2 id="dt" tabindex="-1"></h2><button id="chiudi">Chiudi</button><div id="db"></div></div>
+<div id="dialog" role="dialog" aria-labelledby="dialog-title" hidden><h2 id="dialog-title" tabindex="-1"></h2><button id="close">Chiudi</button><div id="dialog-body"></div></div>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>
