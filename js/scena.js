@@ -1,4 +1,5 @@
 // La mappa del comune in pixel art. Vere: la forma, le posizioni, dove ci sono numeri civici. Simbolici: campi, boschi e monti.
+import { maschere } from './strade.js';
 import { CASE, BUS, SEGNI, P, draw, numero, tela } from './disegni.js';
 export const W = 320, H = 226;
 const PALETTE = { pianura: ['#d9b04c', '#cfa544', '#a9b04f', '#8aa64a', '#e3bf62'], collina: ['#a9b04f', '#8aa64a', '#c4b254', '#78994a', '#98a94e'], montagna: ['#6fa055', '#5f924c', '#80ad5c', '#548548', '#4c7a42'] };
@@ -52,23 +53,31 @@ const maschera = (v, anelli) => {
 const monte = (x, X, Y, h, neve) => { for (let j = 0; j < h; j++) { const w = Math.round(j * .8) + 1; x.fillStyle = neve && j < h * .35 ? '#fff' : '#94826f'; x.fillRect(X - w, Y - h + j, w, 1); x.fillStyle = neve && j < h * .28 ? '#c9d6e4' : '#6f6259'; x.fillRect(X, Y - h + j, w, 1); } };
 const albero = (x, X, Y) => { x.fillStyle = '#2b1a3b'; x.fillRect(X, Y - 2, 1, 2); x.fillStyle = '#35683c'; x.fillRect(X - 2, Y - 4, 5, 2); x.fillRect(X - 1, Y - 7, 3, 3); x.fillStyle = '#4f8a4a'; x.fillRect(X - 1, Y - 6, 1, 3); };
 
-/** Lo sfondo: territorio, zone abitate, case. */
-export function sfondo(v, { anelli, civici, abitati, tipo, quota, istat }) {
+/** Lo sfondo: territorio, zone abitate, case e, quando arrivano, strade, acque e boschi (terra: le tessere di strade.js). */
+export function sfondo(v, { anelli, civici, abitati, tipo, quota, istat, terra: tess }) {
   const { w, h } = v, c = document.createElement('canvas'), x = tela(c, w, h), dentro = maschera(v, anelli), pal = PALETTE[tipo], rnd = caso(+istat + 7), abitato = new Uint8Array(w * h);
   const vicini = l => l.map(p => v.xy(...p).map(Math.round)).filter(([a, b]) => a > -20 && b > -20 && a < w + 20 && b < h + 20), pti = vicini(civici);
   // Senza civici, si colora il suolo intorno ai luoghi che conosciamo: case non se ne disegnano.
   const R = abitati ? Math.max(5, Math.min(18, Math.round(350 / v.m))) : Math.max(4, Math.min(11, Math.round(150 / v.m)));
-  for (const [a, b] of abitati ? vicini(abitati) : pti) for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) if (i * i + j * j <= R * R && a + i >= 0 && b + j >= 0 && a + i < w && b + j < h) abitato[(b + j) * w + a + i] = 1;
+  const M = tess && maschere(v, tess, tela), c1 = (m, a, b) => M && M[m][b * w + a];
+  if (M?.citta.some(Boolean)) for (let i = 0; i < abitato.length; i++) abitato[i] = M.citta[i];
+  for (const [a, b] of abitati ? (M?.citta.some(Boolean) ? [] : vicini(abitati)) : pti) for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) if (i * i + j * j <= R * R && a + i >= 0 && b + j >= 0 && a + i < w && b + j < h) abitato[(b + j) * w + a + i] = 1;
   for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) {
     const d = dentro(a, b), t = terra(a, b, 32, 22);
-    x.fillStyle = !d ? ((a + b) % 4 ? '#4a3065' : '#533771') : abitato[b * w + a] ? ((a * 7 + b * 13) % 29 ? '#dccba8' : '#cbb992') : pal[t * 5 | 0]; x.fillRect(a, b, 1, 1);
-    if (d && !abitato[b * w + a] && (t > .5 ? (a + b * 2) % 6 === 0 : (b - (a * .22 | 0)) % 4 === 0)) { x.fillStyle = '#00000016'; x.fillRect(a, b, 1, 1); }
+    if (c1('acqua', a, b)) { x.fillStyle = d ? ((a * 3 + b * 7) % 23 ? '#4b9fc6' : '#8cc9e0') : (a + b) % 4 ? '#35557f' : '#3b5d89'; x.fillRect(a, b, 1, 1); continue; }
+    x.fillStyle = !d ? ((a + b) % 4 ? '#4a3065' : '#533771') : abitato[b * w + a] ? ((a * 7 + b * 13) % 29 ? '#dccba8' : '#cbb992') : c1('bosco', a, b) ? ((a * 5 + b * 3) % 7 < 2 ? '#3f7a45' : '#4a8a4c') : pal[t * 5 | 0]; x.fillRect(a, b, 1, 1);
+    if (d && !c1('bosco', a, b) && !abitato[b * w + a] && (t > .5 ? (a + b * 2) % 6 === 0 : (b - (a * .22 | 0)) % 4 === 0)) { x.fillStyle = '#00000016'; x.fillRect(a, b, 1, 1); }
     if (d && anelli && (!dentro(a - 1, b) && a || !dentro(a + 1, b) && a < w - 1 || !dentro(a, b - 1) && b || !dentro(a, b + 1) && b < h - 1)) { x.fillStyle = P.w; x.fillRect(a, b, 1, 1); }
   }
-  const libero = (a, b, r) => { for (let j = -r; j <= 0; j += 2) for (let i = -r; i <= r; i += 2) { const X = a + i, Y = b + j; if (X < 0 || Y < 0 || X >= w || Y >= h || !dentro(X, Y) || abitato[Y * w + X]) return false; } return true; };
+  if (M) for (const [m, dentroC, fuoriC] of [['treno', '#4a3a55', '#3a2650'], ['bordo', '#5b4a63', '#3a2650'], ['strada', '#a596ab', '#5a4474']]) for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) if (M[m][b * w + a] && (m !== 'treno' || (a + b) % 3)) { x.fillStyle = dentro(a, b) ? dentroC : fuoriC; x.fillRect(a, b, 1, 1); }
+  const occupato = (a, b) => M && (M.bordo[b * w + a] || M.acqua[b * w + a]);
+  const libero = (a, b, r) => { for (let j = -r; j <= 0; j += 2) for (let i = -r; i <= r; i += 2) { const X = a + i, Y = b + j; if (X < 0 || Y < 0 || X >= w || Y >= h || !dentro(X, Y) || abitato[Y * w + X] || occupato(X, Y)) return false; } return true; };
   const natura = []; for (let i = 0; i < 900 && natura.length < (tipo === 'pianura' ? 26 : 70); i++) { const m = tipo === 'montagna' && rnd() < .4, a = rnd() * w | 0, b = rnd() * h | 0, r = m ? 12 : 4; if (libero(a, b, r) && !natura.some(n => Math.hypot(n[0] - a, n[1] - b) < (m || n[2] ? 17 : 8))) natura.push([a, b, m ? 11 + (rnd() * 8 | 0) : 0]); }
   natura.sort((a, b) => a[1] - b[1]).forEach(([a, b, m]) => m ? monte(x, a, b, m, quota > 1800) : albero(x, a, b));
-  const cas = [], occ = new Set(); for (const [a, b] of pti) { const q = `${a / 10 | 0},${b / 11 | 0}`; if (a < 4 || b < 9 || a > w - 5 || b > h - 1 || occ.has(q) || !dentro(a, b)) continue; occ.add(q); cas.push([(a / 10 | 0) * 10 + (a * 5 + b) % 3, (b / 11 | 0) * 11 + (a + b * 5) % 3, CASE[(a * 7 + b * 3) % 3]]); }
+  const cas = [], occ = new Set(); const sopra = (a, b) => { for (let j = 0; j < 9; j += 2) for (let i = 0; i < 8; i += 2) if (occupato(a + i, b + j)) return true; return false; };
+  // Dove i civici non hanno una posizione, le case sono gli edifici di OpenStreetMap.
+  for (const [a, b] of abitati && M ? M.case : pti) { const q = `${a / 10 | 0},${b / 11 | 0}`; if (a < 4 || b < 9 || a > w - 5 || b > h - 1 || occ.has(q) || !dentro(a, b)) continue; const X = (a / 10 | 0) * 10, Y = (b / 11 | 0) * 11, s = [[(a * 5 + b) % 3, (a + b * 5) % 3], [0, 0], [2, 0], [0, 2], [2, 2]].find(([i, j]) => !sopra(X + i, Y + j)); if (!s) continue;
+    occ.add(q); cas.push([X + s[0], Y + s[1], CASE[(a * 7 + b * 3) % 3]]); }
   cas.sort((a, b) => a[1] - b[1]).forEach(([a, b, s]) => { x.fillStyle = '#2b1a3b44'; x.fillRect(a + 1, b + 9, 8, 1); draw(x, s, a, b); });
   return c;
 }
@@ -88,6 +97,6 @@ export function primoPiano(x, fondo, segni, bus, v, t) {
   x.drawImage(fondo, 0, 0);
   for (const g of segni) { draw(x, g.s, g.x, g.y); const q = g.punti[0].quota; if (g.k === 'park') { x.fillStyle = P.r; x.fillRect(g.x + 1, g.y + 11, 11, 2); x.fillStyle = '#7ed957'; x.fillRect(g.x + 1, g.y + 11, Math.round(q * 11), 2); } if (g.punti.length > 1) numero(x, g.punti.length, g.x + g.w, g.y - 3, v.w); }
   const visti = [];
-  for (const b of bus.values()) { const k = Math.max(0, Math.min(1, (t - b.t0) / 30000)), lon = b.da[0] + (b.a[0] - b.da[0]) * k, lat = b.da[1] + (b.a[1] - b.da[1]) * k, [X, Y] = v.xy(lon, lat).map(Math.round); if (X < 0 || Y < 0 || X > v.w || Y > v.h) continue; x.save(); if (b.a[0] < b.da[0]) { x.translate(2 * X + 1, 0); x.scale(-1, 1); } draw(x, BUS, X - 8, Y - 8); x.restore(); numero(x, b.linea, X, Y - 16, v.w); visti.push({ ...b, X, Y }); }
+  for (const b of bus.values()) { const k = Math.max(0, Math.min(1, (t - b.t0) / b.dura)), lon = b.da[0] + (b.a[0] - b.da[0]) * k, lat = b.da[1] + (b.a[1] - b.da[1]) * k, [X, Y] = v.xy(lon, lat).map(Math.round); if (X < 0 || Y < 0 || X > v.w || Y > v.h) continue; x.save(); if (b.a[0] < b.da[0]) { x.translate(2 * X + 1, 0); x.scale(-1, 1); } draw(x, BUS, X - 8, Y - 8); x.restore(); numero(x, b.linea, X, Y - 16, v.w); visti.push({ ...b, X, Y }); }
   return visti;
 }

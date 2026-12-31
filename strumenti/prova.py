@@ -73,7 +73,7 @@ for i in comuni:
         u = f"https://www.dati.lombardia.it/resource/68zx-njaw.json?istat={int(i)}&$limit=2000"
         salva(u, f"{i}-mercati", chiedi(u))
     if i.startswith("021"):
-        u = re.search(r"dae: n => `([^$]+)\$", fonti)[1] + "MUNICIPALITY_IT%3D'" + urllib.request.quote(f["name"]) + "'"
+        u = re.search(r"dae: n => `([^$]+)\$", fonti)[1].removesuffix("&per=") + "&CQL_FILTER=MUNICIPALITY_IT%3D'" + urllib.request.quote(f["name"]) + "'"
         salva(u, f"{i}-dae", chiedi(u))
     for r in next(x for x in f["datasets"] if x["id"] == "B02").get("realtime") or []:
         if r["kind"] == "vehicle_positions" and r["open_to_pages"]:

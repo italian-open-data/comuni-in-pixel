@@ -1,15 +1,15 @@
 // Dove si chiedono i dati. Il gioco non ne conserva nessuno: li legge mentre lo guardi.
-const F = {
+const F = { // nei defibrillatori "per" non cambia la risposta: quel server ricorda il permesso (CORS) dato al primo sito che chiede
   indice: i => `https://italian-open-data.github.io/italian-open-data/data/municipalities/${i}.json.gz`,
   cruscotto: i => `https://cruscotto-italia.dati.gov.it/data/dashboard/${i}.json`,
   confini: p => `https://raw.githubusercontent.com/openpolis/geojson-italy/master/geojson/limits_P_${p}_municipalities.geojson`,
   bolzano: 'https://mobility.api.opendatahub.com/v2/flat,node/ParkingStation/free/latest?limit=-1&where=sactive.eq.true',
-  dae: n => `https://geoservices2.civis.bz.it/geoserver/pczs-PointsOfInterest/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=pczs-PointsOfInterest:Defibrillator-Stations&outputFormat=application/json&CQL_FILTER=${encodeURIComponent(`MUNICIPALITY_IT='${n.replace(/'/g, "''")}'`)}`,
+  dae: n => `https://geoservices2.civis.bz.it/geoserver/pczs-PointsOfInterest/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=pczs-PointsOfInterest:Defibrillator-Stations&outputFormat=application/json&per=${encodeURIComponent(globalThis.location?.host ?? '')}&CQL_FILTER=${encodeURIComponent(`MUNICIPALITY_IT='${n.replace(/'/g, "''")}'`)}`,
   mercati: i => `https://www.dati.lombardia.it/resource/68zx-njaw.json?istat=${+i}&$limit=2000`,
   wifi: 'https://www.dati.friuliveneziagiulia.it/resource/53ur-f9mj.json?$limit=20000',
 };
 // Una pagina di prova senza rete esterna può dare le sue copie: vedi strumenti/prova.py
-const copia = u => globalThis.COPIE?.(u) ?? u;
+const copia = u => globalThis.COPIE?.(u.replace(/&per=[^&]*/, '')) ?? u;
 async function json(u, segnale) {
   const s = [segnale, AbortSignal.timeout?.(30000)].filter(Boolean);
   const r = await fetch(copia(u), { signal: s.length > 1 && AbortSignal.any ? AbortSignal.any(s) : s[0] });
@@ -66,7 +66,7 @@ export const LIVELLI = [
     punti: (f, k) => k?.pun?.punti?.map(p => punto(p.lat, p.lon, 'Punto di ricarica', `${piano(p.indirizzo)}. ${p.potenza_w ? `${Math.round(p.potenza_w / 1000)} kW. ` : ''}${p.stato === 'Attivo' ? 'Attivo.' : 'Non attivo.'}`)) },
 ];
 export async function carica(l, f, k, dentro) {
-  const letti = await l.punti(f, k, dentro);
+  const chiedi = async () => l.punti(f, k, dentro), letti = await chiedi().catch(() => new Promise(r => setTimeout(r, 2500)).then(chiedi)); // una caduta capita: si riprova una volta
   if (!letti && !k) throw new Error('Cruscotto Italia non risponde');
   const t = letti ?? [];
   const p = t.filter(p => buono(p) && dentro([p.lon, p.lat]));

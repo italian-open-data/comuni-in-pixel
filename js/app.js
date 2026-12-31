@@ -4,6 +4,7 @@ import { ICONE_TEMI } from './temi.js';
 import { TEMI, delMunicipio, finestraDi, PAROLE, perche, valore, traguardi } from './dati.js';
 import { indice, cruscotto, confine, autobus, LIVELLI, carica } from './fonti.js';
 import { SEGNI, EDIFICI, BUS, CASE, tela, draw, edificio, pixel, insegna, finestra, nebulosa } from './disegni.js';
+import { terreno } from './strade.js';
 import { W, H, Vista, partenza, rilievo, contiene, contieneCirca, riquadro, sfondo, territorio, gruppi, primoPiano } from './scena.js';
 
 const $ = i => document.getElementById(i);
@@ -63,7 +64,7 @@ function scheda(da, x) {
 
 // ---- lo stato del gioco: un comune alla volta
 let G = null, richiesta;
-const fermi = () => { clearInterval(G?.battito); G = null; };
+const fermi = () => { clearTimeout(G?.battito); G = null; };
 const mostra = v => { document.body.dataset.vista = v; };
 async function apri() {
   chiudi(); richiesta?.abort(); fermi();
@@ -144,22 +145,31 @@ function mappa() {
   const pochi = g.civici.length < 20; if (pochi) g.abitati = [...g.civici, ...noti];
   g.v = partenza(g.abitati ?? g.civici, box, anelli); g.tipo = rilievo(k); g.x = tela($('mappa'), W, H); g.tx = tela($('terra'), 150, 110); g.tv = Vista.su(box, 150, 110);
   g.piccolo = document.createElement('canvas'); territorio(tela(g.piccolo, 150, 110), g.tv, g);
-  $('vere').textContent = `Vere: la forma del comune${pochi ? ' e le posizioni. Qui quasi nessun numero civico ha una posizione, quindi le case non si vedono' : `, le posizioni e le case, messe dove ci sono numeri civici (un campione di ${num(g.civici.length)})`}. Simbolici: campi, alberi e monti, scelti in base all'altitudine e alla pendenza; laghi, fiumi e lagune non sono disegnati.`;
+  g.pochi = pochi; nota();
   g.livelli = LIVELLI.filter(l => !l.vale || l.vale(f)).map(l => ({ ...l, acceso: !!l.acceso, punti: [], totale: null }));
   g.chiediBus = autobus(f); if (g.chiediBus) g.livelli.unshift({ k: 'bus', nome: 'Autobus dal vivo', acceso: true, id: 'B02', punti: [], totale: null, fonte: f.datasets.find(x => x.id === 'B02').realtime[0].publisher });
   pulsanti(); rifai();
   $('linfo').textContent = g.livelli.length ? '' : 'Nessuna posizione da mostrare per ora.';
   for (const l of g.livelli) if (l.k !== 'bus') (async () => { try { Object.assign(l, await carica({ ...l, punti: LIVELLI.find(q => q.k === l.k).punti }, f, k, dentro)); } catch (e) { console.warn(l.k, e); l.errore = true; } if (g === G) { pulsanti(); segni(); } })();
   $('vivo').textContent = g.chiediBus ? 'Chiedo dove sono gli autobus…' : g.D.B02?.realtime?.some(r => r.kind === 'vehicle_positions') ? 'Qui gli autobus dal vivo ci sono, ma la fonte non si lascia leggere da una pagina web.' : stato(g.D.B01) === 'si' ? 'Qui conosciamo solo gli orari degli autobus, non dove sono adesso.' : 'Non conosciamo né orari né posizioni degli autobus di qui.';
-  if (g.chiediBus) { chiediBus(g); g.battito = setInterval(() => { if (!document.hidden) chiediBus(g); }, 30000); }
+  if (g.chiediBus) { // ogni 10 secondi finché non si muovono, al massimo per due minuti; poi ogni 30
+    let volte = 0; const ancora = async () => { if (!document.hidden) { volte++; await chiediBus(g); } if (g === G) g.battito = setTimeout(ancora, g.partiti || volte > 12 ? 30000 : 10000); }; ancora();
+  }
+}
+function nota() {
+  const { pochi, civici, osm } = G, case_ = pochi ? (G.terra?.some(t => t[1].building) ? ', le case, messe dove OpenStreetMap ha un edificio,' : '') : `, le case, messe dove ci sono numeri civici (un campione di ${num(civici.length)}),`;
+  $('vere').innerHTML = `Vere: la forma del comune${osm ? ', strade, acque e boschi' : ''}${case_} e le posizioni.${pochi && !case_ && osm !== undefined ? ` Qui quasi nessun numero civico ha una posizione: ${osm ? 'ingrandisci la mappa per vedere gli edifici' : 'le case non si vedono'}.` : ''} ${osm ? 'Simbolici: campi, monti e alberi sparsi.' : `Simbolici: campi, alberi e monti. ${osm === false ? 'Strade e acque non si sono caricate.' : 'Strade e acque arrivano tra poco.'}`}${osm ? ' Mappa: <a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a>, dati <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>.' : ''}`;
 }
 async function chiediBus(g) {
   const l = g.livelli.find(l => l.k === 'bus');
   try {
     const p = await g.chiediBus(), t = performance.now(), n = new Map(); if (g !== G) return;
-    for (const b of p) { const o = g.bus.get(b.id), a = [b.lon, b.lat], q = o ? Math.min(1, (t - o.t0) / 30000) : 1; n.set(b.id, { ...b, t0: t, a, da: o ? [0, 1].map(i => o.da[i] + (o.a[i] - o.da[i]) * q) : a }); }
+    for (const b of p) { const o = g.bus.get(b.id), a = [b.lon, b.lat]; if (o?.ora === b.ora) { n.set(b.id, o); continue; }
+      const q = o ? Math.min(1, (t - o.t0) / o.dura) : 1; if (o) g.partiti = true;
+      // Scorre per il tempo passato tra le due posizioni, più un po': così non si ferma prima che arrivi la prossima.
+      n.set(b.id, { ...b, t0: t, dura: o ? Math.max(20, Math.min(120, b.ora - o.ora + 15)) * 1000 : 1, a, da: o ? [0, 1].map(i => o.da[i] + (o.a[i] - o.da[i]) * q) : a }); }
     g.bus = n; const qui = p.filter(b => contiene(g.anelli)([b.lon, b.lat])).length; l.totale = qui; l.punti = [];
-    $('vivo').textContent = `${qui ? `${qui === 1 ? '1 autobus' : `${qui} autobus`} nel comune` : 'Nessun autobus in viaggio nel comune'} ${p.length ? `alle ${new Date(Math.max(...p.map(b => b.ora)) * 1000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}` : 'adesso'}. Fonte: ${l.fonte}.`;
+    $('vivo').textContent = `${qui ? `${qui === 1 ? '1 autobus' : `${qui} autobus`} nel comune` : 'Nessun autobus in viaggio nel comune'} ${p.length ? `alle ${new Date(Math.max(...p.map(b => b.ora)) * 1000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}` : 'adesso'}. Fonte: ${l.fonte}.${qui && !g.partiti && !calmo.matches && !globalThis.COPIE ? ' Le posizioni nuove arrivano circa ogni minuto: gli autobus partono con la prossima.' : ''}`;
   } catch { if (g === G) { l.errore = true; $('vivo').textContent = 'La fonte degli autobus non risponde. Riprovo tra poco.'; } }
   if (g === G) { pulsanti(); quadro(performance.now()); }
 }
@@ -171,8 +181,9 @@ function pulsanti() {
   if (fuoco >= 0) $('livelli').children[fuoco]?.focus();
 }
 function segni() { G.segni = gruppi(G.livelli.filter(l => l.acceso && l.punti.length), G.v); quadro(performance.now()); }
-function rifai() {
-  const g = G; g.fondo = sfondo(g.v, { ...g, istat: g.f.istat, quota: g.k?.morfologia?.elev_max ?? 0 });
+async function rifai() {
+  const g = G, v = g.v; if (g.terraDi !== v) { g.terra = null; clearTimeout(g.attesa); g.attesa = setTimeout(async () => { try { const t = await terreno(v); if (g !== G || g.v !== v) return; g.terra = t; g.terraDi = v; g.osm = true; } catch (e) { console.warn('strade', e); if (g !== G) return; g.terraDi = v; g.osm = false; } nota(); if (g.terra) rifai(); }, 150); }
+  g.fondo = sfondo(g.v, { ...g, istat: g.f.istat, quota: g.k?.morfologia?.elev_max ?? 0 });
   g.tx.clearRect(0, 0, 150, 110); g.tx.drawImage(g.piccolo, 0, 0); const p = g.v.ll(0, 0), q = g.v.ll(W, H), [a, b] = g.tv.xy(...p).map(Math.round), [c, d] = g.tv.xy(...q).map(Math.round); g.tx.strokeStyle = '#fff'; g.tx.strokeRect(a + .5, b + .5, Math.max(3, c - a), Math.max(3, d - b));
   $('piu').disabled = g.v.m <= 2.5; $('meno').disabled = $('tutto').disabled = g.v.m >= g.tutto.m * .99; segni();
 }
