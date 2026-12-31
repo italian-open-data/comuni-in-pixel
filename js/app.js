@@ -146,12 +146,14 @@ function setUpMap() {
   g.v = startView(g.knownPlaces ?? g.addresses, box, rings); g.terrain = terrainOf(k); g.x = surface($('map'), W, H); g.tx = surface($('territory'), 150, 110); g.tv = View.fitting(box, 150, 110);
   g.small = document.createElement('canvas'); drawTerritory(surface(g.small, 150, 110), g.tv, g);
   g.fewAddresses = fewAddresses; showNote();
-  g.layers = LAYERS.filter(l => !l.appliesTo || l.appliesTo(f)).map(l => ({ ...l, on: !!l.on, points: [], total: null }));
-  g.pollBuses = liveBuses(f); if (g.pollBuses) g.layers.unshift({ k: 'bus', name: 'Autobus dal vivo', on: true, id: 'B02', points: [], total: null, source: f.datasets.find(x => x.id === 'B02').realtime[0].publisher });
-  drawLayerButtons(); redraw();
-  $('layer-info').textContent = g.layers.length ? '' : 'Nessuna posizione da mostrare per ora.';
-  for (const l of g.layers) if (l.k !== 'bus') (async () => { try { Object.assign(l, await loadLayer({ ...l, points: LAYERS.find(q => q.k === l.k).points }, f, k, inside)); } catch (e) { console.warn(l.k, e); l.failed = true; } if (g === G) { drawLayerButtons(); updateMarkers(); } })();
-  $('live-note').textContent = g.pollBuses ? 'Chiedo dove sono gli autobus…' : g.D.B02?.realtime?.some(r => r.kind === 'vehicle_positions') ? 'Qui gli autobus dal vivo ci sono, ma la fonte non si lascia leggere da una pagina web.' : status(g.D.B01) === 'found' ? 'Qui conosciamo solo gli orari degli autobus, non dove sono adesso.' : 'Non conosciamo né orari né posizioni degli autobus di qui.';
+  // Every layer is always listed, in the same order: where there is nothing it is grey, and says why.
+  g.layers = LAYERS.map(l => ({ ...l, on: !!l.on, points: [], total: null, absent: l.appliesTo && !l.appliesTo(f) ? l.absent : null }));
+  g.pollBuses = liveBuses(f);
+  const noBuses = g.pollBuses ? null : g.D.B02?.realtime?.some(r => r.kind === 'vehicle_positions') ? 'Qui gli autobus dal vivo ci sono, ma la fonte non si lascia leggere da una pagina web.' : status(g.D.B01) === 'found' ? 'Qui conosciamo solo gli orari degli autobus, non dove sono adesso.' : 'Non conosciamo né orari né posizioni degli autobus di qui.';
+  g.layers.unshift({ k: 'bus', name: 'Autobus dal vivo', on: true, id: 'B02', points: [], total: null, absent: noBuses, source: f.datasets.find(x => x.id === 'B02')?.realtime?.[0]?.publisher });
+  drawLayerButtons(); redraw(); $('layer-info').textContent = '';
+  for (const l of g.layers) if (l.k !== 'bus' && !l.absent) (async () => { try { Object.assign(l, await loadLayer({ ...l, points: LAYERS.find(q => q.k === l.k).points }, f, k, inside)); } catch (e) { console.warn(l.k, e); l.failed = true; } if (g === G) { drawLayerButtons(); updateMarkers(); } })();
+  $('live-note').textContent = noBuses ?? 'Chiedo dove sono gli autobus…';
   if (g.pollBuses) { // every 10 seconds until they move, for two minutes at most; then every 30
     let polls = 0; const again = async () => { if (!document.hidden) { polls++; await pollBuses(g); } if (g === G) g.timer = setTimeout(again, g.moving || polls > 12 ? 30000 : 10000); }; again();
   }
@@ -175,9 +177,13 @@ async function pollBuses(g) {
 }
 function drawLayerButtons() {
   const focused = [...$('layers').children].indexOf(document.activeElement);
-  $('layers').innerHTML = G.layers.map(l => `<button aria-pressed="${l.on}" ${l.failed || l.total === 0 ? 'disabled' : ''}><canvas></canvas><span>${l.name}</span><span>${l.failed ? 'non risponde' : l.total == null ? '…' : l.k !== 'bus' && l.points.length < l.total ? `${num(l.points.length)} di ${num(l.total)}` : num(l.total)}</span></button>`).join('');
+  const reason = l => l.absent ?? (l.failed ? 'La fonte non risponde: riprova tra poco.' : l.total === 0 ? l.k === 'bus' ? 'Nessun autobus in viaggio nel comune in questo momento.' : 'La fonte non ne ha in questo comune.' : l.k !== 'bus' && l.total && !l.points.length ? `${l.total === 1 ? 'Ce n\'è 1, ma non ha' : `Ce ne sono ${num(l.total)}, ma non hanno`} una posizione sicura.` : null);
+  const count = l => l.absent ? 'non disponibile' : l.failed ? 'non risponde' : l.total == null ? '…' : l.k !== 'bus' && l.points.length < l.total ? `${num(l.points.length)} di ${num(l.total)}` : num(l.total);
+  // Grey buttons can still be pressed: they do not switch anything on, they say why.
+  $('layers').innerHTML = G.layers.map(l => `<button ${reason(l) ? 'class="absent"' : `aria-pressed="${l.on}"`}><canvas></canvas><span>${l.name}</span><span>${count(l)}</span></button>`).join('');
   [...$('layers').children].forEach((b, i) => { const l = G.layers[i], [s, w, h] = l.k === 'bus' ? [BUS, 17, 10] : MARKERS[l.k]; draw(surface(b.firstChild, w, h), s);
-    b.onclick = () => { l.on = !l.on; drawLayerButtons(); updateMarkers(); $('layer-info').textContent = l.on ? `${l.name}. Fonte: ${l.source}.${l.k !== 'bus' && l.points.length < l.total ? ` ${num(l.total - l.points.length)} ${l.note && l.points.length >= 20 ? `non si vedono. ${l.note}` : 'non hanno una posizione sicura.'}` : ''}` : ''; }; });
+    b.onclick = () => { const why = reason(l); if (why) { $('layer-info').textContent = `${l.name}. ${why}`; return; }
+      l.on = !l.on; drawLayerButtons(); updateMarkers(); $('layer-info').textContent = l.on ? `${l.name}. Fonte: ${l.source}.${l.k !== 'bus' && l.points.length < l.total ? ` ${num(l.total - l.points.length)} ${l.note && l.points.length >= 20 ? `non si vedono. ${l.note}` : 'non hanno una posizione sicura.'}` : ''}` : ''; }; });
   if (focused >= 0) $('layers').children[focused]?.focus();
 }
 function updateMarkers() { G.markers = cluster(G.layers.filter(l => l.on && l.points.length), G.v); drawFrame(performance.now()); }

@@ -44,18 +44,18 @@ export function liveBuses(f) {
     .map(({ vehicle: v }) => point(v.position.latitude, v.position.longitude, '', '', { id: v.vehicle?.id ?? v.trip?.trip_id, line: plain(v.vehicle?.label), time: v.timestamp })) : null;
 }
 
-/** The layers of the map: each knows whether it is about this municipality (appliesTo) and how to find its points. */
+/** The layers of the map: each knows whether its source covers this municipality (appliesTo), what to say when it does not (absent) and how to find its points. */
 export const LAYERS = [
-  { k: 'aed', id: 'B06', name: 'Defibrillatori', on: true, appliesTo: f => f.istat.startsWith('021'), source: 'Provincia di Bolzano',
+  { k: 'aed', id: 'B06', name: 'Defibrillatori', on: true, absent: 'Le posizioni dei defibrillatori le troviamo solo in provincia di Bolzano. In un\'emergenza chiama il 112.', appliesTo: f => f.istat.startsWith('021'), source: 'Provincia di Bolzano',
     points: async f => (await json(F.aed(f.name)))?.features.map(({ properties: p }) => point(p.LATITUDE, p.LONGITUDE, 'Defibrillatore', `${plain(p.STREET_IT)} ${plain(p.HOUSE_NUMBER)}. ${plain(p.DESCRIPTION_IT)}. ${p.ACCESSIBILITY === 'IMMER' ? 'Sempre accessibile.' : 'Non è detto quando è accessibile.'} In un'emergenza chiama il 112.`)) },
-  { k: 'park', id: 'B05', name: 'Parcheggi', on: true, appliesTo: f => f.istat.startsWith('021'), source: 'Open Data Hub',
+  { k: 'park', id: 'B05', name: 'Parcheggi', on: true, absent: 'I posti liberi nei parcheggi li troviamo solo in provincia di Bolzano.', appliesTo: f => f.istat.startsWith('021'), source: 'Open Data Hub',
     points: async () => (await json(F.bolzanoParking)).data.filter(p => p.scoordinate && p.smetadata?.capacity > 0 && p.mvalue <= p.smetadata.capacity && isRecent(p.mvalidtime, 1))
       .map(p => point(p.scoordinate.y, p.scoordinate.x, p.sname, `${p.mvalue} posti liberi su ${p.smetadata.capacity}, adesso.`, { share: p.mvalue / p.smetadata.capacity })) },
   { k: 'pharm', id: 'C10', name: 'Farmacie', on: true, countKeys: ['pharmacy', 'dispensary'], source: 'Ministero della Salute, con le posizioni di Cruscotto Italia',
     points: (f, k) => k?.sanita_mds?.farmacie?.punti?.map(p => point(p.lat ?? NaN, p.lon ?? NaN, 'Farmacia', plain(p.indirizzo))) },
-  { k: 'market', id: 'B09', name: 'Mercati', on: true, appliesTo: f => f.region === 'Lombardia', source: 'Regione Lombardia',
+  { k: 'market', id: 'B09', name: 'Mercati', on: true, absent: 'Le posizioni dei mercati le troviamo solo in Lombardia.', appliesTo: f => f.region === 'Lombardia', source: 'Regione Lombardia',
     points: async f => (await json(F.markets(f.istat))).map(p => { const [, x, y] = /\(([\d.]+) ([\d.]+)\)/.exec(p.location?.coordinates ? `(${p.location.coordinates.join(' ')})` : JSON.stringify(p)) ?? []; return point(y, x, 'Mercato', `${plain(p.ubicazione)}. ${[p.giorno?.toLowerCase(), p.dalle_ore_invernale && `dalle ${p.dalle_ore_invernale} alle ${p.alle_ore_invernale}`].filter(Boolean).join(', ')}`); }) },
-  { k: 'wifi', id: 'B08', name: 'Wi-Fi', on: true, appliesTo: f => f.region.startsWith('Friuli'), source: 'Regione Friuli-Venezia Giulia',
+  { k: 'wifi', id: 'B08', name: 'Wi-Fi', on: true, absent: 'Le posizioni dei punti Wi-Fi le troviamo solo in Friuli-Venezia Giulia.', appliesTo: f => f.region.startsWith('Friuli'), source: 'Regione Friuli-Venezia Giulia',
     points: async (f, k, inside) => (await json(F.wifi)).filter(p => p.point && inside(p.point.coordinates)).map(p => point(p.point.coordinates[1], p.point.coordinates[0], 'Wi-Fi gratuito', `${plain(p.address)}. ${+p.ok_count ? 'Funziona.' : 'Non risulta funzionante.'}`)) },
   { k: 'culture', name: 'Luoghi della cultura', on: true, source: 'Ministero della Cultura, con Cruscotto Italia',
     howMany: k => k?.beni_culturali?.kpi?.n_totale, note: 'La fonte ne dà al massimo 30 per comune.',
