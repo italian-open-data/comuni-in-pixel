@@ -1,4 +1,4 @@
-// What we know of each dataset, and the number out of 100: the same rules as "La pagina del comune" (pagina-del-comune, js/risposte.js),
+// What we know of each dataset, and the number out of 100: the same rules as "La pagina del comune" (pagina-del-comune, js/answers.js),
 // so that the two pages never disagree. When they change there, they change here.
 
 const MAYBE_NONE = new Set(['may_be_none', 'nothing_recent', 'none_listed', 'not_applicable']);

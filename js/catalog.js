@@ -1,5 +1,5 @@
 // The datasets of the Italian Open Data catalog: short name (shown on the page, in Italian) and icon. Copied from pagina-del-comune,
-// js/catalogo.js. A new dataset that is not here gets its code and a generic icon. Icons: Lucide (https://lucide.dev), ISC license.
+// js/catalog.js. A new dataset that is not here gets its code and a generic icon. Icons: Lucide (https://lucide.dev), ISC license.
 export const CATALOG = {
   A01: ["Bilancio di previsione", "<rect width=\"16\" height=\"20\" x=\"4\" y=\"2\" rx=\"2\" /> <line x1=\"8\" x2=\"16\" y1=\"6\" y2=\"6\" /> <line x1=\"16\" x2=\"16\" y1=\"14\" y2=\"18\" /> <path d=\"M16 10h.01\" /> <path d=\"M12 10h.01\" /> <path d=\"M8 10h.01\" /> <path d=\"M12 14h.01\" /> <path d=\"M8 14h.01\" /> <path d=\"M12 18h.01\" /> <path d=\"M8 18h.01\" />"],
   A02: ["Rendiconto", "<path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20\" /> <path d=\"m9 9.5 2 2 4-4\" />"],
