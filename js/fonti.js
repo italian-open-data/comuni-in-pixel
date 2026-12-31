@@ -66,8 +66,9 @@ export const LIVELLI = [
     punti: (f, k) => k?.pun?.punti?.map(p => punto(p.lat, p.lon, 'Punto di ricarica', `${piano(p.indirizzo)}. ${p.potenza_w ? `${Math.round(p.potenza_w / 1000)} kW. ` : ''}${p.stato === 'Attivo' ? 'Attivo.' : 'Non attivo.'}`)) },
 ];
 export async function carica(l, f, k, dentro) {
-  const t = await l.punti(f, k, dentro);
-  if (!t) { if (!k) throw new Error('Cruscotto Italia non risponde'); return { punti: [], totale: 0 }; }
+  const letti = await l.punti(f, k, dentro);
+  if (!letti && !k) throw new Error('Cruscotto Italia non risponde');
+  const t = letti ?? [];
   const p = t.filter(p => buono(p) && dentro([p.lon, p.lat]));
   // Quanti se ne vedono e quanti ne ha la fonte: la differenza si dice, non si nasconde.
   return { punti: p, totale: ['park', 'wifi'].includes(l.k) ? p.length : Math.max(t.length, l.quanti?.(k) ?? 0, l.conta ? (f.datasets.find(x => x.id === l.id)?.national ?? []).reduce((n, q) => n + l.conta.reduce((m, c) => m + (q.counts?.[c] ?? 0), 0), 0) : 0) };
