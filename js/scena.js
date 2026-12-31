@@ -15,6 +15,13 @@ export const contiene = anelli => !anelli ? () => true : ([x, y]) => {
 export const riquadro = pts => pts.reduce((r, [x, y]) => [Math.min(r[0], x), Math.min(r[1], y), Math.max(r[2], x), Math.max(r[3], y)], [1e9, 1e9, -1e9, -1e9]);
 const KY = 111200, kx = lat => 111320 * Math.cos(lat * Math.PI / 180);
 
+/** Come contiene, ma con un margine in metri: i confini sono semplificati, e un punto sulla costa può cadere appena in mare. */
+export const contieneCirca = (anelli, metri = 300) => { const d = contiene(anelli); return p => d(p) || (anelli ?? []).some(r => r.some((b, i) => {
+  if (!i) return false;
+  const k = kx(p[1]), [ax, ay, bx, by] = [(r[i - 1][0] - p[0]) * k, (r[i - 1][1] - p[1]) * KY, (b[0] - p[0]) * k, (b[1] - p[1]) * KY], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(ax + t * dx, ay + t * dy) < metri;
+})); };
+
 /** Una vista: centro e metri per pixel. */
 export class Vista {
   constructor(lon, lat, m, w = W, h = H) { Object.assign(this, { lon, lat, m, w, h, k: kx(lat) }); }

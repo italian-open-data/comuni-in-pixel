@@ -4,7 +4,7 @@ import { ICONE_TEMI } from './temi.js';
 import { TEMI, delMunicipio, finestraDi, PAROLE, perche, valore, traguardi } from './dati.js';
 import { indice, cruscotto, confine, autobus, LIVELLI, carica } from './fonti.js';
 import { SEGNI, EDIFICI, BUS, CASE, tela, draw, edificio, pixel, insegna, finestra, nebulosa } from './disegni.js';
-import { W, H, Vista, partenza, rilievo, contiene, riquadro, sfondo, territorio, gruppi, primoPiano } from './scena.js';
+import { W, H, Vista, partenza, rilievo, contiene, contieneCirca, riquadro, sfondo, territorio, gruppi, primoPiano } from './scena.js';
 
 const $ = i => document.getElementById(i);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -137,7 +137,7 @@ function temi() {
 // ---- la mappa
 function mappa() {
   const g = G, { f, k, anelli } = g; g.civici = (k?.anncsu?.punti ?? []).filter(p => p.lat && p.lon).map(p => [p.lon, p.lat]);
-  const dentro = contiene(anelli); g.civici = g.civici.filter(dentro);
+  const dentro = contieneCirca(anelli); g.civici = g.civici.filter(contiene(anelli));
   const e = k?.territorio?.geo?.extent, box = anelli ? riquadro(anelli.flat()) : e ? riquadro(e) : g.civici.length ? riquadro(g.civici) : null;
   document.querySelector('.gioco').hidden = !box; $('vere').hidden = !box; if (!box) return;
   g.tutto = Vista.su(box); const noti = [k?.sanita_mds?.farmacie?.punti, k?.beni_culturali?.luoghi, k?.pun?.punti, k?.carburanti?.punti].flatMap(l => l ?? []).filter(p => p.lat && p.lon).map(p => [p.lon, p.lat]).filter(dentro);
