@@ -21,11 +21,14 @@ const piano = s => String(s ?? '').trim();
 
 export const indice = (i, s) => json(F.indice(i), s);
 export const cruscotto = (i, s) => json(F.cruscotto(i), s).catch(() => null);
+// Comuni nati da una fusione che la fonte dei confini non ha ancora: valgono quelli di prima.
+const PRIMA = { '024129': ['024027', '024071'] };
 /** Gli anelli del confine, [lon, lat]; null se non si trova: la mappa si disegna lo stesso. */
 export async function confine(i, s) {
   try {
-    const g = await json(F.confini(+i.slice(0, 3)), s), f = g?.features.find(f => f.properties.com_istat_code === i);
-    return f ? (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).flat() : null;
+    const g = await json(F.confini(+i.slice(0, 3)), s), cerca = l => g?.features.filter(f => l.includes(f.properties.com_istat_code)) ?? [];
+    const f = cerca([i]), t = f.length ? f : cerca(PRIMA[i] ?? []);
+    return t.length ? t.flatMap(f => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).flat()) : null;
   } catch { return null; }
 }
 
@@ -48,15 +51,16 @@ export const LIVELLI = [
   { k: 'park', id: 'B05', nome: 'Parcheggi', acceso: true, vale: f => f.istat.startsWith('021'), fonte: 'Open Data Hub',
     punti: async () => (await json(F.bolzano)).data.filter(p => p.scoordinate && p.smetadata?.capacity > 0 && p.mvalue <= p.smetadata.capacity && vicino(p.mvalidtime, 1))
       .map(p => punto(p.scoordinate.y, p.scoordinate.x, p.sname, `${p.mvalue} posti liberi su ${p.smetadata.capacity}, adesso.`, { quota: p.mvalue / p.smetadata.capacity })) },
-  { k: 'pharm', id: 'C10', nome: 'Farmacie', acceso: true, fonte: 'Ministero della Salute, con le posizioni di Cruscotto Italia',
+  { k: 'pharm', id: 'C10', nome: 'Farmacie', acceso: true, conta: ['pharmacy', 'dispensary'], fonte: 'Ministero della Salute, con le posizioni di Cruscotto Italia',
     punti: (f, k) => k?.sanita_mds?.farmacie?.punti?.map(p => punto(p.lat ?? NaN, p.lon ?? NaN, 'Farmacia', piano(p.indirizzo))) },
   { k: 'market', id: 'B09', nome: 'Mercati', acceso: true, vale: f => f.region === 'Lombardia', fonte: 'Regione Lombardia',
     punti: async f => (await json(F.mercati(f.istat))).map(p => { const [, x, y] = /\(([\d.]+) ([\d.]+)\)/.exec(p.location?.coordinates ? `(${p.location.coordinates.join(' ')})` : JSON.stringify(p)) ?? []; return punto(y, x, 'Mercato', `${piano(p.ubicazione)}. ${[p.giorno?.toLowerCase(), p.dalle_ore_invernale && `dalle ${p.dalle_ore_invernale} alle ${p.alle_ore_invernale}`].filter(Boolean).join(', ')}`); }) },
   { k: 'wifi', id: 'B08', nome: 'Wi-Fi', acceso: true, vale: f => f.region.startsWith('Friuli'), fonte: 'Regione Friuli-Venezia Giulia',
     punti: async (f, k, dentro) => (await json(F.wifi)).filter(p => p.point && dentro(p.point.coordinates)).map(p => punto(p.point.coordinates[1], p.point.coordinates[0], 'Wi-Fi gratuito', `${piano(p.address)}. ${+p.ok_count ? 'Funziona.' : 'Non risulta funzionante.'}`)) },
   { k: 'culture', nome: 'Luoghi della cultura', acceso: true, fonte: 'Ministero della Cultura, con Cruscotto Italia',
+    quanti: k => k?.beni_culturali?.kpi?.n_totale, nota: 'La fonte ne dà al massimo 30 per comune.',
     punti: (f, k) => k?.beni_culturali?.luoghi?.map(p => punto(p.lat, p.lon, p.denom, piano(p.indirizzo))) },
-  { k: 'fuel', id: 'C13', nome: 'Distributori', fonte: 'Ministero delle Imprese, con Cruscotto Italia',
+  { k: 'fuel', id: 'C13', nome: 'Distributori', conta: ['fuel_station', 'motorway_fuel_station'], fonte: 'Ministero delle Imprese, con Cruscotto Italia',
     punti: (f, k) => k?.carburanti?.punti?.map(p => punto(p.lat, p.lon, piano(p.brand) || 'Distributore', `${piano(p.indirizzo)}. ${[['benzina_self', 'Benzina self'], ['gasolio_self', 'gasolio self']].filter(([c]) => p.prezzi?.[c]).map(([c, n]) => `${n} ${p.prezzi[c].toLocaleString('it-IT', { minimumFractionDigits: 3 })} €`).join(', ')}`)) },
   { k: 'charge', id: 'C14', nome: 'Ricarica elettrica', fonte: 'Piattaforma Unica Nazionale, con Cruscotto Italia',
     punti: (f, k) => k?.pun?.punti?.map(p => punto(p.lat, p.lon, 'Punto di ricarica', `${piano(p.indirizzo)}. ${p.potenza_w ? `${Math.round(p.potenza_w / 1000)} kW. ` : ''}${p.stato === 'Attivo' ? 'Attivo.' : 'Non attivo.'}`)) },
@@ -66,5 +70,5 @@ export async function carica(l, f, k, dentro) {
   if (!t) { if (!k) throw new Error('Cruscotto Italia non risponde'); return { punti: [], totale: 0 }; }
   const p = t.filter(p => buono(p) && dentro([p.lon, p.lat]));
   // Quanti se ne vedono e quanti ne ha la fonte: la differenza si dice, non si nasconde.
-  return { punti: p, totale: ['park', 'wifi'].includes(l.k) ? p.length : t.length };
+  return { punti: p, totale: ['park', 'wifi'].includes(l.k) ? p.length : Math.max(t.length, l.quanti?.(k) ?? 0, l.conta ? (f.datasets.find(x => x.id === l.id)?.national ?? []).reduce((n, q) => n + l.conta.reduce((m, c) => m + (q.counts?.[c] ?? 0), 0), 0) : 0) };
 }

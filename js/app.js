@@ -87,10 +87,10 @@ const MEDAGLIA = 'k 3 0 4 6;r 4 0 3 6;k 9 0 4 6;b 9 0 3 6;k 3 5 10 10;y 4 6 8 8;
 function disegna() {
   const { f, k, D } = G, p = punteggio(f);
   document.title = `${bello(f.name)} in pixel`; $('h').textContent = bello(f.name); $('dove').textContent = [f.province, f.region].filter(Boolean).join(', ');
-  const m = k?.morfologia, km = k?.territorio?.kpi?.ar_kmq ?? m?.area_km2, ab = valore(D.C01, k), si = valore(D.C18, k);
+  const m = k?.morfologia, basso = m && !(m.elev_min <= 0 && m.elev_mean > 800), km = k?.territorio?.kpi?.ar_kmq ?? m?.area_km2, ab = valore(D.C01, k), si = valore(D.C18, k);
   const st = [ab && ['C01', ab[0], ab[1], b => scheda(b, D.C01)],
     km && ['km', `${num(km, km < 10 ? 1 : 0)} km²`, 'estensione', b => dialogo(b, 'Estensione', `<p>${num(km, 1)} km². Fonte: ISPRA, attraverso Cruscotto Italia.</p>`)],
-    m && ['alt', `${num(m.elev_min)}–${num(m.elev_max)} m`, 'altitudine', b => dialogo(b, 'Altitudine', `<p>Dal punto più basso, ${num(m.elev_min)} metri, al più alto, ${num(m.elev_max)}. La media è ${num(m.elev_mean)}. Da qui vengono campi, colline e monti della mappa. Fonte: CNR, attraverso Cruscotto Italia.</p>`)],
+    m && ['alt', basso ? `${num(m.elev_min)}–${num(m.elev_max)} m` : `fino a ${num(m.elev_max)} m`, 'altitudine', b => dialogo(b, 'Altitudine', `<p>${basso ? `Dal punto più basso, ${num(m.elev_min)} metri, al più alto, ${num(m.elev_max)}` : `Il punto più alto è a ${num(m.elev_max)} metri`}. La media è ${num(m.elev_mean)}. Da qui vengono campi, colline e monti della mappa. Fonte: CNR, attraverso Cruscotto Italia.</p>`)],
     si && ['C18', si[0], si[1], b => scheda(b, D.C18)],
     ['voto', `${p.voto} su 100`, 'dati che troviamo', b => dialogo(b, `${p.voto} su 100`, `<p>Su ${p.totale} dati cercati, ${p.si.length} si trovano, da qualunque ente ufficiale; ${p.manca.length} mancano e ${p.boh.length} non li vediamo.</p><p><b>Non è un voto al comune:</b> se il suo sito non risponde ai nostri programmi, il punteggio scende anche quando ha pubblicato tutto. Per questo non c'è una classifica.</p><p>${esc(motivo(f))}</p>`)]].filter(Boolean);
   $('stats').innerHTML = st.map(s => `<button><canvas></canvas><span><b>${esc(s[1])}</b>${esc(s[2])}</span></button>`).join('');
@@ -141,15 +141,16 @@ function mappa() {
   const e = k?.territorio?.geo?.extent, box = anelli ? riquadro(anelli.flat()) : e ? riquadro(e) : g.civici.length ? riquadro(g.civici) : null;
   document.querySelector('.gioco').hidden = !box; $('vere').hidden = !box; if (!box) return;
   g.tutto = Vista.su(box); const noti = [k?.sanita_mds?.farmacie?.punti, k?.beni_culturali?.luoghi, k?.pun?.punti, k?.carburanti?.punti].flatMap(l => l ?? []).filter(p => p.lat && p.lon).map(p => [p.lon, p.lat]).filter(dentro);
-  g.v = partenza(g.civici.length < 20 ? [...g.civici, ...noti] : g.civici, box); g.tipo = rilievo(k); g.x = tela($('mappa'), W, H); g.tx = tela($('terra'), 150, 110); g.tv = Vista.su(box, 150, 110);
+  const pochi = g.civici.length < 20; if (pochi) g.abitati = [...g.civici, ...noti];
+  g.v = partenza(g.abitati ?? g.civici, box, anelli); g.tipo = rilievo(k); g.x = tela($('mappa'), W, H); g.tx = tela($('terra'), 150, 110); g.tv = Vista.su(box, 150, 110);
   g.piccolo = document.createElement('canvas'); territorio(tela(g.piccolo, 150, 110), g.tv, g);
-  $('vere').textContent = `Vere: la forma del comune${g.civici.length ? `, le posizioni e le case, messe dove ci sono numeri civici (un campione di ${num(g.civici.length)})` : ' e le posizioni'}. Simbolici: campi, alberi e monti, scelti in base all'altitudine e alla pendenza.`;
+  $('vere').textContent = `Vere: la forma del comune${pochi ? ' e le posizioni. Qui quasi nessun numero civico ha una posizione, quindi le case non si vedono' : `, le posizioni e le case, messe dove ci sono numeri civici (un campione di ${num(g.civici.length)})`}. Simbolici: campi, alberi e monti, scelti in base all'altitudine e alla pendenza; laghi, fiumi e lagune non sono disegnati.`;
   g.livelli = LIVELLI.filter(l => !l.vale || l.vale(f)).map(l => ({ ...l, acceso: !!l.acceso, punti: [], totale: null }));
   g.chiediBus = autobus(f); if (g.chiediBus) g.livelli.unshift({ k: 'bus', nome: 'Autobus dal vivo', acceso: true, id: 'B02', punti: [], totale: null, fonte: f.datasets.find(x => x.id === 'B02').realtime[0].publisher });
   pulsanti(); rifai();
   $('linfo').textContent = g.livelli.length ? '' : 'Nessuna posizione da mostrare per ora.';
   for (const l of g.livelli) if (l.k !== 'bus') (async () => { try { Object.assign(l, await carica({ ...l, punti: LIVELLI.find(q => q.k === l.k).punti }, f, k, dentro)); } catch (e) { console.warn(l.k, e); l.errore = true; } if (g === G) { pulsanti(); segni(); } })();
-  $('vivo').textContent = g.chiediBus ? 'Chiedo dove sono gli autobus…' : stato(g.D.B01) === 'si' ? 'Qui conosciamo solo gli orari degli autobus, non dove sono adesso.' : 'Non conosciamo né orari né posizioni degli autobus di qui.';
+  $('vivo').textContent = g.chiediBus ? 'Chiedo dove sono gli autobus…' : g.D.B02?.realtime?.some(r => r.kind === 'vehicle_positions') ? 'Qui gli autobus dal vivo ci sono, ma la fonte non si lascia leggere da una pagina web.' : stato(g.D.B01) === 'si' ? 'Qui conosciamo solo gli orari degli autobus, non dove sono adesso.' : 'Non conosciamo né orari né posizioni degli autobus di qui.';
   if (g.chiediBus) { chiediBus(g); g.battito = setInterval(() => { if (!document.hidden) chiediBus(g); }, 30000); }
 }
 async function chiediBus(g) {
@@ -164,9 +165,9 @@ async function chiediBus(g) {
 }
 function pulsanti() {
   const fuoco = [...$('livelli').children].indexOf(document.activeElement);
-  $('livelli').innerHTML = G.livelli.map(l => `<button aria-pressed="${l.acceso}" ${l.errore || l.totale === 0 ? 'disabled' : ''}><canvas></canvas><span>${l.nome}</span><span>${l.errore ? 'non risponde' : l.totale == null ? '…' : l.punti.length && l.punti.length < l.totale ? `${num(l.punti.length)} di ${num(l.totale)}` : num(l.totale)}</span></button>`).join('');
+  $('livelli').innerHTML = G.livelli.map(l => `<button aria-pressed="${l.acceso}" ${l.errore || l.totale === 0 ? 'disabled' : ''}><canvas></canvas><span>${l.nome}</span><span>${l.errore ? 'non risponde' : l.totale == null ? '…' : l.k !== 'bus' && l.punti.length < l.totale ? `${num(l.punti.length)} di ${num(l.totale)}` : num(l.totale)}</span></button>`).join('');
   [...$('livelli').children].forEach((b, i) => { const l = G.livelli[i], [s, w, h] = l.k === 'bus' ? [BUS, 17, 10] : SEGNI[l.k]; draw(tela(b.firstChild, w, h), s);
-    b.onclick = () => { l.acceso = !l.acceso; pulsanti(); segni(); $('linfo').textContent = l.acceso ? `${l.nome}. Fonte: ${l.fonte}.${l.punti.length && l.punti.length < l.totale ? ` ${num(l.totale - l.punti.length)} non hanno una posizione sicura.` : ''}` : ''; }; });
+    b.onclick = () => { l.acceso = !l.acceso; pulsanti(); segni(); $('linfo').textContent = l.acceso ? `${l.nome}. Fonte: ${l.fonte}.${l.k !== 'bus' && l.punti.length < l.totale ? ` ${num(l.totale - l.punti.length)} ${l.nota && l.punti.length >= 20 ? `non si vedono. ${l.nota}` : 'non hanno una posizione sicura.'}` : ''}` : ''; }; });
   if (fuoco >= 0) $('livelli').children[fuoco]?.focus();
 }
 function segni() { G.segni = gruppi(G.livelli.filter(l => l.acceso && l.punti.length), G.v); quadro(performance.now()); }

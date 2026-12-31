@@ -23,8 +23,12 @@ export class Vista {
   static su([x0, y0, x1, y1], w = W, h = H, margine = 1.12) { const la = (y0 + y1) / 2; return new Vista((x0 + x1) / 2, la, Math.max((x1 - x0) * kx(la) / w, (y1 - y0) * KY / h, .1) * margine, w, h); }
 }
 /** La vista di partenza: dove si addensano i civici, non tutto il territorio. */
-export function partenza(civici, box) {
-  const tutto = Vista.su(box); if (civici.length < 4) return tutto;
+export function partenza(civici, box, anelli) {
+  const tutto = Vista.su(box);
+  if (civici.length < 4) { // l'isola più grande, non il mare in mezzo
+    const g = (anelli ?? []).map(riquadro).sort((a, b) => (b[2] - b[0]) * (b[3] - b[1]) - (a[2] - a[0]) * (a[3] - a[1]))[0], v = g ? Vista.su(g, W, H, 1.6) : tutto;
+    v.m = Math.min(tutto.m, v.m); return v;
+  }
   // La cella più abitata, poi i civici intorno: le frazioni lontane restano fuori.
   const c = {}; for (const [x, y] of civici) { const q = `${Math.round(x / .012)},${Math.round(y / .009)}`; (c[q] ??= []).push([x, y]); }
   const g = Object.values(c).sort((a, b) => b.length - a.length)[0], cx = g.reduce((s, p) => s + p[0], 0) / g.length, cy = g.reduce((s, p) => s + p[1], 0) / g.length;
@@ -42,10 +46,12 @@ const monte = (x, X, Y, h, neve) => { for (let j = 0; j < h; j++) { const w = Ma
 const albero = (x, X, Y) => { x.fillStyle = '#2b1a3b'; x.fillRect(X, Y - 2, 1, 2); x.fillStyle = '#35683c'; x.fillRect(X - 2, Y - 4, 5, 2); x.fillRect(X - 1, Y - 7, 3, 3); x.fillStyle = '#4f8a4a'; x.fillRect(X - 1, Y - 6, 1, 3); };
 
 /** Lo sfondo: territorio, zone abitate, case. */
-export function sfondo(v, { anelli, civici, tipo, quota, istat }) {
+export function sfondo(v, { anelli, civici, abitati, tipo, quota, istat }) {
   const { w, h } = v, c = document.createElement('canvas'), x = tela(c, w, h), dentro = maschera(v, anelli), pal = PALETTE[tipo], rnd = caso(+istat + 7), abitato = new Uint8Array(w * h);
-  const pti = civici.map(p => v.xy(...p).map(Math.round)).filter(([a, b]) => a > -12 && b > -12 && a < w + 12 && b < h + 12), R = Math.max(4, Math.min(11, Math.round(150 / v.m)));
-  for (const [a, b] of pti) for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) if (i * i + j * j <= R * R && a + i >= 0 && b + j >= 0 && a + i < w && b + j < h) abitato[(b + j) * w + a + i] = 1;
+  const vicini = l => l.map(p => v.xy(...p).map(Math.round)).filter(([a, b]) => a > -20 && b > -20 && a < w + 20 && b < h + 20), pti = vicini(civici);
+  // Senza civici, si colora il suolo intorno ai luoghi che conosciamo: case non se ne disegnano.
+  const R = abitati ? Math.max(5, Math.min(18, Math.round(350 / v.m))) : Math.max(4, Math.min(11, Math.round(150 / v.m)));
+  for (const [a, b] of abitati ? vicini(abitati) : pti) for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) if (i * i + j * j <= R * R && a + i >= 0 && b + j >= 0 && a + i < w && b + j < h) abitato[(b + j) * w + a + i] = 1;
   for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) {
     const d = dentro(a, b), t = terra(a, b, 32, 22);
     x.fillStyle = !d ? ((a + b) % 4 ? '#4a3065' : '#533771') : abitato[b * w + a] ? ((a * 7 + b * 13) % 29 ? '#dccba8' : '#cbb992') : pal[t * 5 | 0]; x.fillRect(a, b, 1, 1);
